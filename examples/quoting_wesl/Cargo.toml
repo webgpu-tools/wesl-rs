@@ -1,0 +1,16 @@
+[package]
+name = "quoting_wesl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Using quote macros with WESL"
+repository.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+wesl-quote = { workspace = true }
+wgsl-parse = { workspace = true }
+
+[lints]
+workspace = true

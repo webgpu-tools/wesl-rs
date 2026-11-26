@@ -2,7 +2,10 @@
 //! Unwrapping is used, since we bail out on parser errors immediately.
 use std::str::FromStr;
 
-use syntax::{AstNode, HasAttributes, HasName, HasTemplateParameters, ast};
+use hex_float::BinaryFormat;
+use syntax::{
+    AstNode, FloatLiteralText, HasAttributes, HasName, HasTemplateParameters, IntLiteralText, ast,
+};
 use wgsl_types::syntax::{AssignmentOperator, DiagnosticSeverity, UnaryOperator};
 
 use crate::{
@@ -1222,143 +1225,189 @@ impl ToStrictAst for ast::Literal {
     fn gen_ast(self, diagnostics: &mut Diagnostics) -> Self::Ast {
         match self.kind() {
             ast::LiteralToken::IntLiteral(syntax_token) => {
-                let (text, int_variant) = split_int_suffix(syntax_token.text());
-                let value = match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
-                    Some(hex) => u64::from_str_radix(hex, 16),
-                    None => text.parse::<u64>(),
+                match IntLiteralText::parse_int(syntax_token.text()) {
+                    IntLiteralText::I32(value) => {
+                        LiteralExpression::I32(i32::from_str(value).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }))
+                    }
+                    IntLiteralText::U32(value) => {
+                        LiteralExpression::U32(u32::from_str(value).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }))
+                    }
+                    #[cfg(feature = "naga-ext")]
+                    IntLiteralText::I64(value) => {
+                        LiteralExpression::I64(i64::from_str(value).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }))
+                    }
+                    #[cfg(feature = "naga-ext")]
+                    IntLiteralText::U64(value) => {
+                        LiteralExpression::U64(u64::from_str(value).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }))
+                    }
+                    IntLiteralText::AbstractInt(value) => {
+                        LiteralExpression::AbstractInt(i64::from_str(value).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }))
+                    }
+                    #[cfg(not(feature = "naga-ext"))]
+                    _ => panic!("unknown int"),
                 }
-                .unwrap_or_else(|_| {
-                    diagnostics.errors.push(Error {
-                        error: ErrorKind::InvalidToken,
-                        span: self.span(),
-                    });
-                    0
-                });
-
-                match int_variant {
-                    BuiltinInt::I32 => {
-                        LiteralExpression::I32(i32::try_from(value).unwrap_or_else(|_| {
+            }
+            ast::LiteralToken::HexIntLiteral(syntax_token) => {
+                match IntLiteralText::parse_hex_int(syntax_token.text()) {
+                    IntLiteralText::I32(value) => LiteralExpression::I32(
+                        i32::from_str_radix(value, 16).unwrap_or_else(|_| {
                             diagnostics.errors.push(Error {
                                 error: ErrorKind::InvalidToken,
                                 span: self.span(),
                             });
                             0
-                        }))
-                    }
-                    BuiltinInt::U32 => {
-                        LiteralExpression::U32(u32::try_from(value).unwrap_or_else(|_| {
+                        }),
+                    ),
+                    IntLiteralText::U32(value) => LiteralExpression::U32(
+                        u32::from_str_radix(value, 16).unwrap_or_else(|_| {
                             diagnostics.errors.push(Error {
                                 error: ErrorKind::InvalidToken,
                                 span: self.span(),
                             });
                             0
-                        }))
-                    }
-                    BuiltinInt::I64 => {
-                        cfg_select! {
-                            feature = "naga-ext" => {
-                                LiteralExpression::I64(i64::try_from(value).unwrap_or_else(|_| {
-                                    diagnostics.errors.push(Error {
-                                        error: ErrorKind::InvalidToken,
-                                        span: self.span(),
-                                    });
-                                    0
-                                }))
-                            }
-                            _ => panic!("naga-ext feature not enabled for I64"),
-                        }
-                    }
-
-                    BuiltinInt::U64 => {
-                        cfg_select! {
-                            feature = "naga-ext" => {
-                                LiteralExpression::U64(u64::try_from(value).unwrap_or_else(|_| {
-                                    diagnostics.errors.push(Error {
-                                        error: ErrorKind::InvalidToken,
-                                        span: self.span(),
-                                    });
-                                    0
-                                }))
-                            }
-                            _ => panic!("naga-ext feature not enabled for U64"),
-                        }
-                    }
-                    BuiltinInt::Abstract => {
-                        LiteralExpression::AbstractInt(i64::try_from(value).unwrap_or_else(|_| {
+                        }),
+                    ),
+                    #[cfg(feature = "naga-ext")]
+                    IntLiteralText::I64(value) => LiteralExpression::I64(
+                        i64::from_str_radix(value, 16).unwrap_or_else(|_| {
                             diagnostics.errors.push(Error {
                                 error: ErrorKind::InvalidToken,
                                 span: self.span(),
                             });
                             0
-                        }))
-                    }
+                        }),
+                    ),
+                    #[cfg(feature = "naga-ext")]
+                    IntLiteralText::U64(value) => LiteralExpression::U64(
+                        u64::from_str_radix(value, 16).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }),
+                    ),
+                    IntLiteralText::AbstractInt(value) => LiteralExpression::AbstractInt(
+                        i64::from_str_radix(value, 16).unwrap_or_else(|_| {
+                            diagnostics.errors.push(Error {
+                                error: ErrorKind::InvalidToken,
+                                span: self.span(),
+                            });
+                            0
+                        }),
+                    ),
+                    #[cfg(not(feature = "naga-ext"))]
+                    _ => panic!("unknown int"),
                 }
             }
             ast::LiteralToken::FloatLiteral(syntax_token) => {
-                use std::str::FromStr as _;
-                // Float suffixes are not accepted by `f32::from_str`. Ignore them
-                let (text, float_variant) = split_float_suffix(syntax_token.text());
-
-                // https://www.w3.org/TR/WGSL/#numeric-literals says that an error happens if
-                // - A hexadecimal floating point literal with a f or h suffix overflows or cannot be exactly represented by the target type.
-                // - A decimal floating point literal with a f or h suffix overflows the target type.
-                match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
-                    Some(hex) => {
-                        // Note: Rust itself is going to gain the ability to parse hex floats https://github.com/rust-lang/rust/issues/160626
-
-                        let (parts, trailing) = hex_float::wgsl::parse_with_options(
-                            hex,
-                            hex_float::PartFlags::WHOLE
-                                | hex_float::PartFlags::POINT
-                                | hex_float::PartFlags::FRACTION
-                                | hex_float::PartFlags::EXPONENT,
-                        )
-                        .expect("parsed number should be a valid float");
-                        assert!(
-                            trailing.is_empty(),
-                            "all characters should have been parsed"
-                        );
-
-                        match float_variant {
-                            // TODO: Where is my f16 binary format?
-                            BuiltinFloat::F16 => {
-                                LiteralExpression::F16(parts.to_float::<f32>().get())
-                            }
-                            BuiltinFloat::F32 => {
-                                LiteralExpression::F32(match parts.to_float::<f32>() {
-                                    hex_float::Assembled::Exact(v) => v,
-                                    hex_float::Assembled::Rounded(v) => {
-                                        diagnostics.errors.push(Error {
-                                            error: ErrorKind::InvalidToken,
-                                            span: self.span(),
-                                        });
-                                        v
-                                    }
-                                    hex_float::Assembled::Infinity(v) => {
-                                        diagnostics.errors.push(Error {
-                                            error: ErrorKind::InvalidToken,
-                                            span: self.span(),
-                                        });
-                                        v
-                                    }
-                                })
-                            }
-                            BuiltinFloat::Abstract => {
-                                LiteralExpression::AbstractFloat(parts.to_float::<f64>().get())
-                            }
-                        }
+                match FloatLiteralText::parse_float(syntax_token.text()) {
+                    FloatLiteralText::AbstractFloat(value) => LiteralExpression::AbstractFloat(
+                        value
+                            .parse()
+                            .expect("parsed number should be a valid float"),
+                    ),
+                    FloatLiteralText::F16(value) => LiteralExpression::F16(
+                        value
+                            .parse()
+                            .expect("parsed number should be a valid float"),
+                    ),
+                    FloatLiteralText::F32(value) => LiteralExpression::F32(
+                        value
+                            .parse()
+                            .expect("parsed number should be a valid float"),
+                    ),
+                    #[cfg(feature = "naga-ext")]
+                    FloatLiteralText::F64(value) => LiteralExpression::F64(
+                        value
+                            .parse()
+                            .expect("parsed number should be a valid float"),
+                    ),
+                    #[cfg(not(feature = "naga-ext"))]
+                    _ => panic!("unknown float"),
+                }
+            }
+            ast::LiteralToken::HexFloatLiteral(syntax_token) => {
+                match FloatLiteralText::parse_hex_float(syntax_token.text()) {
+                    // TODO: Wait, should we also enforce rules here?
+                    FloatLiteralText::AbstractFloat(value) => {
+                        LiteralExpression::AbstractFloat(parse_hex_float_str::<f64>(value).get())
                     }
-                    None => match float_variant {
-                        BuiltinFloat::F16 => LiteralExpression::F16(
-                            f32::from_str(text).expect("parsed number should be a valid float"),
-                        ),
-                        BuiltinFloat::F32 => LiteralExpression::F32(
-                            f32::from_str(text).expect("parsed number should be a valid float"),
-                        ),
-                        BuiltinFloat::Abstract => LiteralExpression::AbstractFloat(
-                            f64::from_str(text).expect("parsed number should be a valid float"),
-                        ),
-                    },
+                    // TODO: f16 binary format
+                    FloatLiteralText::F16(value) => {
+                        LiteralExpression::F16(parse_hex_float_str::<f32>(value).get())
+                    }
+                    FloatLiteralText::F32(value) => {
+                        LiteralExpression::F32(match parse_hex_float_str::<f32>(value) {
+                            hex_float::Assembled::Exact(v) => v,
+                            hex_float::Assembled::Rounded(v) => {
+                                diagnostics.errors.push(Error {
+                                    error: ErrorKind::InvalidToken,
+                                    span: self.span(),
+                                });
+                                v
+                            }
+                            hex_float::Assembled::Infinity(v) => {
+                                diagnostics.errors.push(Error {
+                                    error: ErrorKind::InvalidToken,
+                                    span: self.span(),
+                                });
+                                v
+                            }
+                        })
+                    }
+                    #[cfg(feature = "naga-ext")]
+                    FloatLiteralText::F64(value) => {
+                        LiteralExpression::F64(match parse_hex_float_str::<f64>(value) {
+                            hex_float::Assembled::Exact(v) => v,
+                            hex_float::Assembled::Rounded(v) => {
+                                diagnostics.errors.push(Error {
+                                    error: ErrorKind::InvalidToken,
+                                    span: self.span(),
+                                });
+                                v
+                            }
+                            hex_float::Assembled::Infinity(v) => {
+                                diagnostics.errors.push(Error {
+                                    error: ErrorKind::InvalidToken,
+                                    span: self.span(),
+                                });
+                                v
+                            }
+                        })
+                    }
+                    #[cfg(not(feature = "naga-ext"))]
+                    _ => panic!("unknown float"),
                 }
             }
             ast::LiteralToken::True(_) => LiteralExpression::Bool(true),
@@ -1367,44 +1416,21 @@ impl ToStrictAst for ast::Literal {
     }
 }
 
-enum BuiltinInt {
-    I32,
-    U32,
-    // SHADER_INT64
-    I64,
-    U64,
-    Abstract,
-}
-
-fn split_int_suffix(number: &str) -> (&str, BuiltinInt) {
-    if number.ends_with("lu") {
-        (&number[0..(number.len() - "lu".len())], BuiltinInt::U64)
-    } else if number.ends_with("li") {
-        (&number[0..(number.len() - "li".len())], BuiltinInt::I64)
-    } else if number.ends_with('u') {
-        (&number[0..(number.len() - 'u'.len_utf8())], BuiltinInt::U32)
-    } else if number.ends_with('i') {
-        (&number[0..(number.len() - 'i'.len_utf8())], BuiltinInt::I32)
-    } else {
-        (number, BuiltinInt::Abstract)
-    }
-}
-
-enum BuiltinFloat {
-    F16,
-    F32,
-    Abstract,
-}
-
-fn split_float_suffix(number: &str) -> (&str, BuiltinFloat) {
-    // future reference: naga has li and lu suffix for 64bits literals.
-    if number.ends_with('f') {
-        (&number[0..(number.len() - 1)], BuiltinFloat::F32)
-    } else if number.ends_with('h') {
-        (&number[0..(number.len() - 1)], BuiltinFloat::F16)
-    } else {
-        (number, BuiltinFloat::Abstract)
-    }
+fn parse_hex_float_str<T: BinaryFormat>(hex: &str) -> hex_float::Assembled<T> {
+    let (parts, trailing) = hex_float::wgsl::parse_with_options(
+        hex,
+        hex_float::PartFlags::PREFIX
+            | hex_float::PartFlags::WHOLE
+            | hex_float::PartFlags::POINT
+            | hex_float::PartFlags::FRACTION
+            | hex_float::PartFlags::EXPONENT,
+    )
+    .expect("parsed number should be a valid float");
+    assert!(
+        trailing.is_empty(),
+        "all characters should have been parsed"
+    );
+    parts.to_float::<T>()
 }
 
 impl ToStrictAst for ast::FunctionCall {

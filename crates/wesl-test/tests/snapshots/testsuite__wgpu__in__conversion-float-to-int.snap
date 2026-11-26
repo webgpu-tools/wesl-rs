@@ -1,6 +1,122 @@
 enable f16;
+enable wgpu_f64;
 
 @compute @workgroup_size(1)
 fn main() {
+    test_f16_to_i64(1h);
+    test_f16_to_u64(1h);
+    test_f32_to_i64(1f);
+    test_f32_to_u64(1f);
+    test_f64_to_i32(f64(1.0));
+    test_f64_to_u32(f64(1.0));
+    test_f64_to_i64(f64(1.0));
+    test_f64_to_u64(f64(1.0));
+    test_f16_to_i64_vec(vec2(1h, 2h));
+    test_f16_to_u64_vec(vec2(1h, 2h));
+    test_f32_to_i64_vec(vec2(1f, 2f));
+    test_f32_to_u64_vec(vec2(1f, 2f));
+    test_f64_to_i32_vec(vec2<f64>(vec2(1.0, 2.0)));
+    test_f64_to_u32_vec(vec2<f64>(vec2(1.0, 2.0)));
+    test_f64_to_i64_vec(vec2<f64>(vec2(1.0, 2.0)));
+    test_f64_to_u64_vec(vec2<f64>(vec2(1.0, 2.0)));
+}
 
+fn test_const_eval() {
+
+}
+
+fn test_f16_to_i32(f: f16) -> i32 {
+    return i32(f);
+}
+
+fn test_f16_to_i32_vec(f: vec2<f16>) -> vec2<i32> {
+    return vec2<i32>(f);
+}
+
+fn test_f16_to_i64(f: f16) -> i64 {
+    return i64(f);
+}
+
+fn test_f16_to_i64_vec(f: vec2<f16>) -> vec2<i64> {
+    return vec2<i64>(f);
+}
+
+fn test_f16_to_u32(f: f16) -> u32 {
+    return u32(f);
+}
+
+fn test_f16_to_u32_vec(f: vec2<f16>) -> vec2<u32> {
+    return vec2<u32>(f);
+}
+
+fn test_f16_to_u64(f: f16) -> u64 {
+    return u64(f);
+}
+
+fn test_f16_to_u64_vec(f: vec2<f16>) -> vec2<u64> {
+    return vec2<u64>(f);
+}
+
+fn test_f32_to_i32(f: f32) -> i32 {
+    return i32(f);
+}
+
+fn test_f32_to_i32_vec(f: vec2<f32>) -> vec2<i32> {
+    return vec2<i32>(f);
+}
+
+fn test_f32_to_i64(f: f32) -> i64 {
+    return i64(f);
+}
+
+fn test_f32_to_i64_vec(f: vec2<f32>) -> vec2<i64> {
+    return vec2<i64>(f);
+}
+
+fn test_f32_to_u32(f: f32) -> u32 {
+    return u32(f);
+}
+
+fn test_f32_to_u32_vec(f: vec2<f32>) -> vec2<u32> {
+    return vec2<u32>(f);
+}
+
+fn test_f32_to_u64(f: f32) -> u64 {
+    return u64(f);
+}
+
+fn test_f32_to_u64_vec(f: vec2<f32>) -> vec2<u64> {
+    return vec2<u64>(f);
+}
+
+fn test_f64_to_i32(f: f64) -> i32 {
+    return i32(f);
+}
+
+fn test_f64_to_i32_vec(f: vec2<f64>) -> vec2<i32> {
+    return vec2<i32>(f);
+}
+
+fn test_f64_to_i64(f: f64) -> i64 {
+    return i64(f);
+}
+
+fn test_f64_to_i64_vec(f: vec2<f64>) -> vec2<i64> {
+    return vec2<i64>(f);
+}
+
+fn test_f64_to_u32(f: f64) -> u32 {
+    return u32(f);
+}
+
+fn test_f64_to_u32_vec(f: vec2<f64>) -> vec2<u32> {
+    return vec2<u32>(f);
+}
+
+fn test_f64_to_u64(f: f64) -> u64 {
+    return u64(f);
+}
+
+fn test_f64_to_u64_vec(f: vec2<f64>) -> vec2<u64> {
+    return vec2<u64>(f);
 }

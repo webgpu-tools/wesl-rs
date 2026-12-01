@@ -1054,10 +1054,88 @@ impl ToStrictAst for ast::TemplateList {
     }
 }
 
+/// Used for the operator precedence rules
+#[derive(PartialEq, Eq, Debug)]
+enum OperatorGroup {
+    BinaryXor,
+    BinaryOr,
+    BinaryAnd,
+    Multiplicative,
+    Additive,
+    Shift,
+    Relational,
+    ShortCircuitAnd,
+    ShortCircuitOr,
+}
+
+impl OperatorGroup {
+    fn new(op: ast::operators::BinaryOperation) -> Self {
+        use ast::operators::{ArithmeticOperation, BinaryOperation, LogicOperation};
+        match op {
+            BinaryOperation::Logical(LogicOperation::ShortCircuitAnd) => Self::ShortCircuitAnd,
+            BinaryOperation::Logical(LogicOperation::ShortCircuitOr) => Self::ShortCircuitOr,
+            BinaryOperation::Arithmetic(ArithmeticOperation::BitwiseXor) => Self::BinaryXor,
+            BinaryOperation::Arithmetic(ArithmeticOperation::BitwiseOr) => Self::BinaryOr,
+            BinaryOperation::Arithmetic(ArithmeticOperation::BitwiseAnd) => Self::BinaryAnd,
+            BinaryOperation::Arithmetic(
+                ArithmeticOperation::Multiplication
+                | ArithmeticOperation::Division
+                | ArithmeticOperation::Remainder,
+            ) => Self::Multiplicative,
+            BinaryOperation::Arithmetic(
+                ArithmeticOperation::Addition | ArithmeticOperation::Subtraction,
+            ) => Self::Additive,
+            BinaryOperation::Arithmetic(
+                ArithmeticOperation::ShiftLeft | ArithmeticOperation::ShiftRight,
+            ) => Self::Shift,
+            BinaryOperation::Comparison(_) => Self::Relational,
+        }
+    }
+
+    fn associates_with(&self, other: &Self) -> bool {
+        match self {
+            Self::BinaryXor => other == &Self::BinaryXor,
+            Self::BinaryOr => other == &Self::BinaryOr,
+            Self::BinaryAnd => other == &Self::BinaryAnd,
+            Self::Multiplicative => other == &Self::Multiplicative,
+            Self::Additive => other == &Self::Additive || other == &Self::Multiplicative,
+            Self::Shift => false,
+            Self::Relational => other == &Self::Additive || other == &Self::Multiplicative,
+            Self::ShortCircuitAnd => {
+                other == &Self::ShortCircuitAnd
+                    || other == &Self::Relational
+                    || other == &Self::Additive
+                    || other == &Self::Multiplicative
+            }
+            Self::ShortCircuitOr => {
+                other == &Self::ShortCircuitOr
+                    || other == &Self::Relational
+                    || other == &Self::Additive
+                    || other == &Self::Multiplicative
+            }
+        }
+    }
+}
+
 impl ToStrictAst for ast::Expression {
     type Ast = Spanned<Expression>;
 
     fn gen_ast(self, diagnostics: &mut Diagnostics) -> Self::Ast {
+        // For binary operators, we need to validate against the parent https://www.w3.org/TR/WGSL/#operator-precedence-associativity
+        if let ast::Expression::InfixExpression(binary_expression) = &self
+            && let Some(parent_expression) =
+                self.syntax().parent().and_then(ast::InfixExpression::cast)
+        {
+            let self_operator = OperatorGroup::new(binary_expression.operator_kind().unwrap());
+            let parent_operator = OperatorGroup::new(parent_expression.operator_kind().unwrap());
+            if !parent_operator.associates_with(&self_operator) {
+                diagnostics.errors.push(Error {
+                    error: ErrorKind::InvalidToken,
+                    span: self.span(),
+                });
+            }
+        }
+
         let span = self.span();
         let expression = match self {
             ast::Expression::IndexExpression(index_expression) => {

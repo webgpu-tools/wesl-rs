@@ -157,6 +157,8 @@ mod test {
         expect_err::<Expression>("x << y << z");
         expect_ok::<Expression>("x && y < z && &w");
         expect_ok::<Expression>("x & -y & &z");
+        // simple case
+        expect_ok::<Expression>("1 + 2 * 3 - 4 / 2");
     }
 
     #[test]

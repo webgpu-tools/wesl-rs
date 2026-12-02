@@ -228,7 +228,7 @@ impl Instance {
 }
 
 /// Instance of a numeric literal type.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub enum LiteralInstance {
     Bool(bool),
     AbstractInt(i64),
@@ -244,6 +244,32 @@ pub enum LiteralInstance {
     #[cfg(feature = "naga-ext")]
     F64(f64),
 }
+
+impl PartialEq for LiteralInstance {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Bool(a), Self::Bool(b)) => a == b,
+            (Self::AbstractInt(a), Self::AbstractInt(b)) => a == b,
+            (Self::AbstractFloat(a), Self::AbstractFloat(b)) => {
+                f64::total_cmp(a, b) == std::cmp::Ordering::Equal
+            }
+            (Self::I32(a), Self::I32(b)) => a == b,
+            (Self::U32(a), Self::U32(b)) => a == b,
+            (Self::F32(a), Self::F32(b)) => f32::total_cmp(a, b) == std::cmp::Ordering::Equal,
+            (Self::F16(a), Self::F16(b)) => f16::total_cmp(a, b) == std::cmp::Ordering::Equal,
+            #[cfg(feature = "naga-ext")]
+            (Self::I64(a), Self::I64(b)) => a == b,
+            #[cfg(feature = "naga-ext")]
+            (Self::U64(a), Self::U64(b)) => a == b,
+            #[cfg(feature = "naga-ext")]
+            (Self::F64(a), Self::F64(b)) => f64::total_cmp(a, b) == std::cmp::Ordering::Equal,
+            _ => false,
+        }
+    }
+}
+
+// Safety: We redefined the float comparisons to not have the NaN special cases anymore.
+impl Eq for LiteralInstance {}
 
 from_enum!(LiteralInstance::Bool(bool));
 from_enum!(LiteralInstance::AbstractInt(i64));

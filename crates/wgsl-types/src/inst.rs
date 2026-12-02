@@ -46,7 +46,7 @@ impl MemView {
 /// Instance of a plain type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#plain-types-section>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Instance {
     Literal(LiteralInstance),
     Struct(StructInstance),
@@ -228,7 +228,7 @@ impl Instance {
 }
 
 /// Instance of a numeric literal type.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub enum LiteralInstance {
     Bool(bool),
     AbstractInt(i64),
@@ -244,6 +244,32 @@ pub enum LiteralInstance {
     #[cfg(feature = "naga-ext")]
     F64(f64),
 }
+
+impl PartialEq for LiteralInstance {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Bool(a), Self::Bool(b)) => a == b,
+            (Self::AbstractInt(a), Self::AbstractInt(b)) => a == b,
+            (Self::AbstractFloat(a), Self::AbstractFloat(b)) => {
+                f64::total_cmp(a, b) == std::cmp::Ordering::Equal
+            }
+            (Self::I32(a), Self::I32(b)) => a == b,
+            (Self::U32(a), Self::U32(b)) => a == b,
+            (Self::F32(a), Self::F32(b)) => f32::total_cmp(a, b) == std::cmp::Ordering::Equal,
+            (Self::F16(a), Self::F16(b)) => f16::total_cmp(a, b) == std::cmp::Ordering::Equal,
+            #[cfg(feature = "naga-ext")]
+            (Self::I64(a), Self::I64(b)) => a == b,
+            #[cfg(feature = "naga-ext")]
+            (Self::U64(a), Self::U64(b)) => a == b,
+            #[cfg(feature = "naga-ext")]
+            (Self::F64(a), Self::F64(b)) => f64::total_cmp(a, b) == std::cmp::Ordering::Equal,
+            _ => false,
+        }
+    }
+}
+
+// Safety: We redefined the float comparisons to not have the NaN special cases anymore.
+impl Eq for LiteralInstance {}
 
 from_enum!(LiteralInstance::Bool(bool));
 from_enum!(LiteralInstance::AbstractInt(i64));
@@ -323,7 +349,7 @@ impl LiteralInstance {
 /// Instance of a `struct` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#struct-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StructInstance {
     pub ty: StructType,
     pub members: Vec<Instance>,
@@ -365,7 +391,7 @@ impl StructInstance {
 /// Instance of an `array<T, N>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#array-types>
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ArrayInstance {
     components: Vec<Instance>,
     pub runtime_sized: bool,
@@ -420,7 +446,7 @@ impl IntoIterator for ArrayInstance {
 /// Instance of a `vecN<T>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#vector-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VecInstance {
     components: ArrayInstance,
 }
@@ -497,7 +523,7 @@ impl<T: Into<Instance>> From<[T; 4]> for VecInstance {
 /// Instance of a `matCxR<T>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#matrix-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MatInstance {
     /// Column vectors of the matrix
     components: Vec<Instance>,
@@ -581,7 +607,7 @@ impl IntoIterator for MatInstance {
 /// Instance of a `ptr<AS,T,AM>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#ref-ptr-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PtrInstance {
     pub ptr: RefInstance,
 }
@@ -595,7 +621,7 @@ impl From<RefInstance> for PtrInstance {
 /// Instance of a `ref<AS,T,AM>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#ref-ptr-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RefInstance {
     /// Inner type
     pub ty: Type,
@@ -694,7 +720,7 @@ impl RefInstance {
 /// `atomic<T>` Instance.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomic-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AtomicInstance {
     content: Box<Instance>,
 }

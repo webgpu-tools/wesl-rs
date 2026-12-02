@@ -46,7 +46,7 @@ impl MemView {
 /// Instance of a plain type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#plain-types-section>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Instance {
     Literal(LiteralInstance),
     Struct(StructInstance),
@@ -349,7 +349,7 @@ impl LiteralInstance {
 /// Instance of a `struct` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#struct-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StructInstance {
     pub ty: StructType,
     pub members: Vec<Instance>,
@@ -391,7 +391,7 @@ impl StructInstance {
 /// Instance of an `array<T, N>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#array-types>
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ArrayInstance {
     components: Vec<Instance>,
     pub runtime_sized: bool,
@@ -446,7 +446,7 @@ impl IntoIterator for ArrayInstance {
 /// Instance of a `vecN<T>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#vector-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VecInstance {
     components: ArrayInstance,
 }
@@ -523,7 +523,7 @@ impl<T: Into<Instance>> From<[T; 4]> for VecInstance {
 /// Instance of a `matCxR<T>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#matrix-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MatInstance {
     /// Column vectors of the matrix
     components: Vec<Instance>,
@@ -607,7 +607,7 @@ impl IntoIterator for MatInstance {
 /// Instance of a `ptr<AS,T,AM>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#ref-ptr-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PtrInstance {
     pub ptr: RefInstance,
 }
@@ -621,7 +621,7 @@ impl From<RefInstance> for PtrInstance {
 /// Instance of a `ref<AS,T,AM>` type.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#ref-ptr-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RefInstance {
     /// Inner type
     pub ty: Type,
@@ -720,7 +720,7 @@ impl RefInstance {
 /// `atomic<T>` Instance.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomic-types>
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AtomicInstance {
     content: Box<Instance>,
 }

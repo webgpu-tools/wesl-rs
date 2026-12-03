@@ -5,6 +5,10 @@
 // and provides the virtual constants PI = 3.1415 and TRUE = true,
 // plus the `random_wgsl` package (renamed `random` in wesl.toml).
 
+// -- conditional directives ---------------------------------------------------
+@if(feat2)
+diagnostic(off, derivative_uniformity);
+
 // -- conditional import statements (@if/@else on imports) --------------------
 // both bind the name `op`, only one survives conditional translation.
 @if(feat1)
@@ -51,10 +55,6 @@ import package::gfx::tonemap;
 public import package::gfx::{vert_main, frag_main as fs_main};
 public import package::gfx::scene_data;
 public import package::gfx::exposure;
-
-// -- conditional directives ---------------------------------------------------
-@if(feat2)
-diagnostic(off, derivative_uniformity);
 
 // -- conditional global declarations ------------------------------------------
 // @if/@elif/@else chain on global const declarations.

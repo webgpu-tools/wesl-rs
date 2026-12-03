@@ -155,6 +155,8 @@ impl Convert for LiteralInstance {
             (Self::AbstractInt(n), Type::F16) => f16::from_i64(*n).map(Self::F16),
             (Self::AbstractFloat(n), Type::F32) => n.to_f32().map(Self::F32),
             (Self::AbstractFloat(n), Type::F16) => Some(Self::F16(f16::from_f64(*n))),
+            #[cfg(feature = "naga-ext")]
+            (Self::AbstractFloat(n), Type::F64) => Some(Self::F64(*n)),
             _ => None,
         }
         .and_then(|n| n.is_finite().then_some(n))
@@ -311,6 +313,8 @@ pub fn conversion_rank(ty1: &Type, ty2: &Type) -> Option<u32> {
         (Type::AbstractInt, Type::F16) => Some(7),
         (Type::AbstractFloat, Type::F32) => Some(1),
         (Type::AbstractFloat, Type::F16) => Some(2),
+        #[cfg(feature = "naga-ext")]
+        (Type::AbstractFloat, Type::F64) => Some(3), // TODO: This conversion rank is bad. Ideally the numbers should not be observable.
         // frexp and modf
         (Type::Struct(s1), Type::Struct(s2)) => {
             if s1.name.starts_with("__") && s1.name.ends_with("abstract") {

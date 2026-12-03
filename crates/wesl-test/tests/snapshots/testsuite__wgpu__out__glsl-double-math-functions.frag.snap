@@ -1,3 +1,5 @@
+enable wgpu_f64;
+
 @fragment
 fn main() {
     main_1();

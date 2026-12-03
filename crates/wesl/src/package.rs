@@ -11,7 +11,7 @@ use crate::{
     toml_cfg::{self, WeslToml},
 };
 use wgsl_parse::{
-    lexer::{Lexer, Token},
+    parser::is_ident,
     syntax::{ModulePath, TranslationUnit},
 };
 use wgsl_types::idents::RESERVED_WORDS;
@@ -23,12 +23,7 @@ use quote::{format_ident, quote};
 
 /// WGSL identifier predicate, including reserved words, but excluding keywords.
 pub(crate) fn is_mod_ident(name: &str) -> bool {
-    let mut lex = Lexer::new(name);
-    RESERVED_WORDS.contains(&name)
-        || matches!(
-            (lex.next(), lex.next()),
-            (Some(Ok((_, Token::Ident(_), _))), None)
-        )
+    RESERVED_WORDS.contains(&name) || is_ident(name)
 }
 
 // https://github.com/webgpu-tools/wesl-spec/blob/main/Imports.md#reference-level-explanation

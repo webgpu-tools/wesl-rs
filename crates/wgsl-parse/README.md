@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable reference-links-images -->
 
-A parser and syntax tree for WGSL files, written directly from the [specification] with [lalrpop].
+A parser and syntax tree for WGSL files, written directly from the [specification].
 
 It supports WESL language extensions guarded by feature flags.
 
@@ -36,7 +36,6 @@ let mut module = TranslationUnit::from_str(source).unwrap();
 println!("{module}");
 ```
 
-[lalrpop]: https://lalrpop.github.io/lalrpop/
 [specification]: https://www.w3.org/TR/WGSL/
 [imports]: https://wesl-lang.dev/spec/Imports
 [condcomp]: https://wesl-lang.dev/spec/ConditionalTranslation

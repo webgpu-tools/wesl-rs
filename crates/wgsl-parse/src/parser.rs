@@ -2,33 +2,10 @@ use std::str::FromStr;
 
 use crate::{
     error::{Error, ErrorKind},
-    lexer::{Token, TokenIterator},
     syntax::*,
 };
 
-#[allow(clippy::all, reason = "generated code")]
-mod grammar {
-    include!("grammar.rs");
-}
-
-pub use crate::parser_support::ParseEntryPoint;
-use grammar::EntryPointParser;
 pub use syntax::is_ident;
-
-/// Parse a token stream into a syntax tree.
-///
-/// Low-level implementation, you probably don't want to use this. See [`parse_str`].
-///
-/// The `entrypoint` parameter must be one of the `EntryPointXXX` tokens, which tells the
-/// parser which syntax node to expect. It returns the [`ParseEntryPoint`] union type.
-pub fn parse_tokens(
-    lexer: impl TokenIterator,
-    entrypoint: Token,
-) -> Result<ParseEntryPoint, Error> {
-    let lexer = std::iter::once(Ok((0, entrypoint, 0))).chain(lexer);
-    let parser = EntryPointParser::new();
-    parser.parse(lexer).map_err(Into::into)
-}
 
 /// Parse a string into a syntax tree ([`TranslationUnit`]).
 ///
@@ -39,14 +16,6 @@ pub fn parse_str(source: &str) -> Result<TranslationUnit, Error> {
         return Err(diagnostics.errors.remove(0));
     }
     Ok(result)
-}
-
-pub fn recognize_template_list(lexer: impl TokenIterator) -> Result<(), Error> {
-    match parse_tokens(lexer, Token::EntryPointTryTemplateList) {
-        Ok(ParseEntryPoint::TryTemplateList(_)) => Ok(()),
-        Ok(_) => unreachable!("parser parsed the wrong entrypoint"),
-        Err(e) => Err(e),
-    }
 }
 
 impl FromStr for TranslationUnit {

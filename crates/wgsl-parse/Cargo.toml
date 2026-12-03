@@ -33,14 +33,13 @@ derive_more = {
 }
 hex-float = { git = "https://github.com/jimblandy/wgsl-hex-float" }
 itertools = "0.15.0"
-lalrpop-util = { version = "0.23.1", default-features = false }
-lexical-parse-float = { version = "1.0.6", default-features = false, features = ["format", "power-of-two", "std"] }
-lexical-parse-integer = { version = "1.0.6", default-features = false, features = ["format", "power-of-two", "std"] }
-logos = "0.16.1"
 serde = { version = "1.0.229", features = ["derive", "rc"], optional = true }
 syntax = { git = "https://github.com/stefnotch/wgsl-analyzer", branch = "operator-precedence" }
 thiserror = "2.0.21"
 wgsl-types = { workspace = true }
+
+[dev-dependencies]
+expect-test = "1.5.1"
 
 [lints]
 workspace = true

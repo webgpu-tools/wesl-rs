@@ -900,6 +900,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quoting_wesl"
+version = "0.6.0"
+dependencies = [
+ "wesl-quote",
+ "wgsl-parse",
+]
+
+[[package]]
 name = "r-efi"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1298,25 +1306,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tokrepr"
-version = "0.1.1"
-dependencies = [
- "proc-macro2",
- "quote",
- "tokrepr-derive",
-]
-
-[[package]]
-name = "tokrepr-derive"
-version = "0.1.0"
-dependencies = [
- "itertools",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "toml"
 version = "0.9.12+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1569,13 +1558,20 @@ dependencies = [
 name = "wesl-quote"
 version = "0.6.0"
 dependencies = [
- "itertools",
+ "expect-test",
+ "wesl-quote-impl",
+ "wgsl-parse",
+]
+
+[[package]]
+name = "wesl-quote-impl"
+version = "0.6.0"
+dependencies = [
  "proc-macro-error3",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
  "token_stream_flatten",
- "wesl",
  "wgsl-parse",
 ]
 
@@ -1625,7 +1621,6 @@ dependencies = [
  "serde",
  "syntax",
  "thiserror",
- "tokrepr",
  "wgsl-types",
 ]
 
@@ -1637,7 +1632,6 @@ dependencies = [
  "itertools",
  "num-traits",
  "serde",
- "tokrepr",
 ]
 
 [[package]]

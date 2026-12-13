@@ -7,6 +7,7 @@ pub mod parser;
 pub mod span;
 pub mod syntax;
 
+mod hex_float;
 mod parser_support;
 mod syntax_display;
 mod syntax_impl;

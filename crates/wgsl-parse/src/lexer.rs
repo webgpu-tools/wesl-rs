@@ -1,11 +1,11 @@
 //! Prefer using [`crate::parse_str`]. You shouldn't need to manipulate the lexer.
 
-use crate::error::ParseError;
+use crate::{error::ParseError, hex_float};
 use itertools::Itertools;
 use lexical_parse_float::{FromLexicalWithOptions as _, NumberFormatBuilder};
 use lexical_parse_integer::FromLexicalWithOptions as _;
 use logos::{Logos, SpannedIter};
-use std::{fmt::Display, num::NonZeroU8, sync::LazyLock};
+use std::{fmt::Display, num::NonZeroU8};
 use wgsl_types::idents::RESERVED_WORDS;
 
 type Span = std::ops::Range<usize>;
@@ -64,17 +64,7 @@ const DEC_FORMAT: u128 = NumberFormatBuilder::new().build_unchecked();
 const HEX_FORMAT: u128 = NumberFormatBuilder::new()
     .mantissa_radix(16)
     .base_prefix(NonZeroU8::new(b'x'))
-    .exponent_base(NonZeroU8::new(16))
-    .exponent_radix(NonZeroU8::new(10))
     .build_unchecked();
-
-static FLOAT_HEX_OPTIONS: LazyLock<lexical_parse_float::options::Options> = LazyLock::new(|| {
-    lexical_parse_float::options::OptionsBuilder::new()
-        .exponent(b'p')
-        .decimal_point(b'.')
-        .build()
-        .unwrap()
-});
 
 fn parse_dec_abstract_int(lex: &mut logos::Lexer<Token>) -> Option<i64> {
     let options = &lexical_parse_integer::options::STANDARD;
@@ -123,8 +113,15 @@ fn parse_dec_abs_float(lex: &mut logos::Lexer<Token>) -> Option<f64> {
 }
 
 fn parse_hex_abs_float(lex: &mut logos::Lexer<Token>) -> Option<f64> {
-    let str = lex.slice();
-    f64::from_lexical_with_options::<HEX_FORMAT>(str.as_bytes(), &FLOAT_HEX_OPTIONS).ok()
+    // The naga-adapted parser expects an explicit exponent marker, so add it if it is missing.
+    // p0 is the WGSL default. See: https://www.w3.org/TR/WGSL/#hexadecimal-floating-point-literal:~:text=multiplied%20by%202%20to%20the%20power%20of%20the%20exponent.%20When%20no%20exponent%20is%20specified%2C%20an%20exponent%20of%200%20is%20assumed.
+    let input = lex.slice();
+    let bits = if input.contains(['p', 'P']) {
+        hex_float::parse(input, hex_float::F64)?
+    } else {
+        hex_float::parse(&format!("{input}p0"), hex_float::F64)?
+    };
+    Some(f64::from_bits(bits))
 }
 
 fn parse_dec_f32(lex: &mut logos::Lexer<Token>) -> Option<f32> {
@@ -135,9 +132,8 @@ fn parse_dec_f32(lex: &mut logos::Lexer<Token>) -> Option<f32> {
 }
 
 fn parse_hex_f32(lex: &mut logos::Lexer<Token>) -> Option<f32> {
-    let str = lex.slice();
-    let str = &str[..str.len() - 1];
-    f32::from_lexical_with_options::<HEX_FORMAT>(str.as_bytes(), &FLOAT_HEX_OPTIONS).ok()
+    let bits = hex_float::parse(lex.slice().strip_suffix('f')?, hex_float::F32)?;
+    Some(f32::from_bits(bits as u32))
 }
 
 fn parse_dec_f16(lex: &mut logos::Lexer<Token>) -> Option<f32> {
@@ -148,9 +144,8 @@ fn parse_dec_f16(lex: &mut logos::Lexer<Token>) -> Option<f32> {
 }
 
 fn parse_hex_f16(lex: &mut logos::Lexer<Token>) -> Option<f32> {
-    let str = lex.slice();
-    let str = &str[..str.len() - 1];
-    f32::from_lexical_with_options::<HEX_FORMAT>(str.as_bytes(), &FLOAT_HEX_OPTIONS).ok()
+    let bits = hex_float::parse(lex.slice().strip_suffix('h')?, hex_float::F16)?;
+    Some(wgsl_types::f16::from_bits(bits as u16).to_f32())
 }
 
 // naga extension
@@ -195,9 +190,7 @@ fn parse_dec_f64(lex: &mut logos::Lexer<Token>) -> Option<f64> {
 
 // naga extension
 fn parse_hex_f64(lex: &mut logos::Lexer<Token>) -> Option<f64> {
-    let str = lex.slice();
-    let str = &str[..str.len() - 2];
-    f64::from_lexical_with_options::<HEX_FORMAT>(str.as_bytes(), &FLOAT_HEX_OPTIONS).ok()
+    hex_float::parse(lex.slice().strip_suffix("lf")?, hex_float::F64).map(f64::from_bits)
 }
 
 fn parse_line_comment(lex: &mut logos::Lexer<Token>) {
@@ -885,4 +878,112 @@ fn test_lexer_errors() {
     assert!(crate::parse_str("const value = 1 $ + 2;").is_err());
     assert!(crate::parse_str("/* outer /* inner */").is_err());
     assert!(crate::parse_str("/* outer /* inner */ */").is_ok());
+}
+
+// Adapted from Naga 30.0.2
+// https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/front/wgsl/parse/lexer.rs#L721-L751
+// Copyright (c) 2025 The gfx-rs developers. See the MIT license in hex_float.rs.
+#[cfg(test)]
+#[track_caller]
+fn sub_test(source: &str, expected_tokens: &[Result<Token, ParseError>]) {
+    let mut lex = Token::lexer(source);
+    for token in expected_tokens {
+        assert_eq!(lex.next().as_ref(), Some(token), "{source}");
+    }
+    assert_eq!(lex.next(), None);
+}
+
+// Adapted from Naga 30.0.2
+// https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/front/wgsl/parse/lexer.rs#L753-L904
+// Copyright (c) 2025 The gfx-rs developers. See the MIT license in hex_float.rs.
+#[test]
+fn test_numbers() {
+    // WGSL spec examples //
+
+    sub_test(
+        "0.e+4f 01. .01 12.34 .0f 0h 1e-3 0xa.fp+2 0x1P+4f 0X.3 0x3p+2h 0X1.fp-4 0x3.2p+2h",
+        &[
+            Ok(Token::F32(0.)),
+            Ok(Token::AbstractFloat(1.)),
+            Ok(Token::AbstractFloat(0.01)),
+            Ok(Token::AbstractFloat(12.34)),
+            Ok(Token::F32(0.)),
+            Ok(Token::F16(0.)),
+            Ok(Token::AbstractFloat(0.001)),
+            Ok(Token::AbstractFloat(43.75)),
+            Ok(Token::F32(16.)),
+            Ok(Token::AbstractFloat(0.1875)),
+            // Unlike Naga 30.0.2, we support hexadecimal f16 literals.
+            Ok(Token::F16(12.0)),
+            Ok(Token::AbstractFloat(0.12109375)),
+            Ok(Token::F16(12.5)),
+        ],
+    );
+
+    /// ≈ 2^-126 * 2^−23 (= 2^−149)
+    const SMALLEST_POSITIVE_SUBNORMAL_F32: f32 = 1e-45;
+    /// ≈ 2^-126 * (1 − 2^−23)
+    const LARGEST_SUBNORMAL_F32: f32 = 1.1754942e-38;
+    /// ≈ 2^-126
+    const SMALLEST_POSITIVE_NORMAL_F32: f32 = f32::MIN_POSITIVE;
+    /// ≈ 1 − 2^−24
+    const LARGEST_F32_LESS_THAN_ONE: f32 = 0.99999994;
+    /// ≈ 1 + 2^−23
+    const SMALLEST_F32_LARGER_THAN_ONE: f32 = 1.0000001;
+    /// ≈ 2^127 * (2 − 2^−23)
+    const LARGEST_NORMAL_F32: f32 = f32::MAX;
+
+    // hexadecimal floating point
+    sub_test(
+        "0x1p-149f 0x7FFFFFp-149f 0x1p-126f 0xFFFFFFp-24f 0x800001p-23f 0xFFFFFFp+104f",
+        &[
+            Ok(Token::F32(SMALLEST_POSITIVE_SUBNORMAL_F32)),
+            Ok(Token::F32(LARGEST_SUBNORMAL_F32)),
+            Ok(Token::F32(SMALLEST_POSITIVE_NORMAL_F32)),
+            Ok(Token::F32(LARGEST_F32_LESS_THAN_ONE)),
+            Ok(Token::F32(SMALLEST_F32_LARGER_THAN_ONE)),
+            Ok(Token::F32(LARGEST_NORMAL_F32)),
+        ],
+    );
+    sub_test(
+        "0x1p128f 0x1.000001p0f",
+        &[
+            Err(ParseError::LexerError), // = 2^128
+            Err(ParseError::LexerError),
+        ],
+    );
+}
+
+// Adapted from Naga 30.0.2
+// https://github.com/gfx-rs/wgpu/blob/v30.0.2/naga/src/front/wgsl/parse/lexer.rs#L906-L920
+// Copyright (c) 2025 The gfx-rs developers. See the MIT license in hex_float.rs.
+#[test]
+fn double_floats() {
+    sub_test(
+        "0x1.2p4lf 0x1p8lf 0.0625lf 625e-4lf 10lf 10l",
+        &[
+            Ok(Token::F64(18.0)),
+            Ok(Token::F64(256.0)),
+            Ok(Token::F64(0.0625)),
+            Ok(Token::F64(0.0625)),
+            Ok(Token::F64(10.0)),
+            Ok(Token::AbstractInt(10)),
+            Ok(Token::Ident("l".into())),
+        ],
+    )
+}
+
+// Nibe's spatial::grid range tests exposed this bug when the lexer parsed
+// the cell padding 0x1p-20f as 2^-80 instead of 2^-20.
+// https://github.com/phayes/nibe/blob/master/shaders/spatial/grid_cell_range.test.wesl#L60-L70
+#[test]
+fn hex_float_regressions() {
+    sub_test(
+        "0x1p-20 0x1p-20f 0x1.fffffep+127f",
+        &[
+            Ok(Token::AbstractFloat(9.5367431640625e-7)),
+            Ok(Token::F32(f32::from_bits(0x3580_0000))),
+            Ok(Token::F32(f32::MAX)),
+        ],
+    );
 }

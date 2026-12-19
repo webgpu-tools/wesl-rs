@@ -322,7 +322,7 @@ impl Type {
         let err = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
             ty if ty.is_integer() => Ok(self.clone()),
-            ty if ty.is_bool() => Ok(self.clone()),
+            ty if ty.is_bool() => Ok(ty.clone()),
             Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
             Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
             _ => Err(err()),
@@ -338,7 +338,7 @@ impl Type {
         let err = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
             ty if ty.is_integer() => Ok(self.clone()),
-            ty if ty.is_bool() => Ok(self.clone()),
+            ty if ty.is_bool() => Ok(ty.clone()),
             Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
             Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
             _ => Err(err()),
@@ -419,13 +419,22 @@ impl Type {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::AccessMode;
 
     #[test]
     fn logical_and_or_on_bool() {
         let bool_ = Type::Bool;
         let vec_bool = Type::Vec(3, Box::new(Type::Bool));
+        // e.g. a `var` of type bool
+        let ref_bool = Type::Ref(
+            AddressSpace::Function,
+            Box::new(Type::Bool),
+            AccessMode::ReadWrite,
+        );
         for op in [BinaryOperator::BitwiseAnd, BinaryOperator::BitwiseOr] {
             assert_eq!(type_binary_op(op, &bool_, &bool_).unwrap(), Type::Bool);
+            assert_eq!(type_binary_op(op, &ref_bool, &bool_).unwrap(), Type::Bool);
+            assert_eq!(type_binary_op(op, &bool_, &ref_bool).unwrap(), Type::Bool);
             assert_eq!(type_binary_op(op, &vec_bool, &vec_bool).unwrap(), vec_bool);
             assert!(type_binary_op(op, &bool_, &Type::I32).is_err());
         }

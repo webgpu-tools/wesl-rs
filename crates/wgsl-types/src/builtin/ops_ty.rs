@@ -317,11 +317,12 @@ impl Type {
     ///
     /// Valid operands:
     /// * `T | T`, T: integer, or `vec<integer>` (bitwise OR)
-    /// * `V | V`, V: `vec<bool>` (logical OR)
+    /// * `V | V`, V: `bool` or `vec<bool>` (logical OR)
     pub fn op_bitor(&self, rhs: &Type) -> Result<Type, E> {
         let err = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
             ty if ty.is_integer() => Ok(self.clone()),
+            ty if ty.is_bool() => Ok(self.clone()),
             Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
             Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
             _ => Err(err()),
@@ -332,11 +333,12 @@ impl Type {
     ///
     /// Valid operands:
     /// * `T & T`, T: integer or `vec<integer>` (bitwise AND)
-    /// * `V & V`, V: `vec<bool>` (logical AND)
+    /// * `V & V`, V: `bool` or `vec<bool>` (logical AND)
     pub fn op_bitand(&self, rhs: &Type) -> Result<Type, E> {
         let err = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
             ty if ty.is_integer() => Ok(self.clone()),
+            ty if ty.is_bool() => Ok(self.clone()),
             Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
             Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
             _ => Err(err()),
@@ -411,5 +413,22 @@ impl Type {
             Type::Ptr(a_s, ty, a_m) => Ok(Type::Ref(*a_s, ty.clone(), *a_m)),
             _ => Err(E::Unary(UnaryOperator::Indirection, self.ty())),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn logical_and_or_on_bool() {
+        let bool_ = Type::Bool;
+        let vec_bool = Type::Vec(3, Box::new(Type::Bool));
+        for op in [BinaryOperator::BitwiseAnd, BinaryOperator::BitwiseOr] {
+            assert_eq!(type_binary_op(op, &bool_, &bool_).unwrap(), Type::Bool);
+            assert_eq!(type_binary_op(op, &vec_bool, &vec_bool).unwrap(), vec_bool);
+            assert!(type_binary_op(op, &bool_, &Type::I32).is_err());
+        }
+        assert!(type_binary_op(BinaryOperator::BitwiseXor, &bool_, &bool_).is_err());
     }
 }

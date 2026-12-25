@@ -380,7 +380,7 @@ impl Package {
         let deps = self.dependencies.iter().map(|dep| {
             let crate_name = format_ident!("r#{}", dep.crate_name);
             let mod_name = format_ident!("r#{}", dep.root.name);
-            quote! { &#crate_name::#mod_name::PACKAGE }
+            quote! { &::#crate_name::#mod_name::PACKAGE }
         });
 
         let crate_name = &self.crate_name;
@@ -451,5 +451,41 @@ mod tests {
         assert_eq!(names(&pkg.root), ["alpha", "middle", "zeta"]);
         assert_eq!(names(&pkg.root.submodules[1]), ["beta"]);
         assert_eq!(names(&pkg.root), names(&pkg_again.root));
+    }
+
+    #[cfg(feature = "package")]
+    #[test]
+    fn codegen_uses_absolute_paths_for_dependencies() {
+        static FAKE_BAR_MODULE: StaticPackageModule = StaticPackageModule {
+            name: "bar",
+            source: "",
+            submodules: &[],
+        };
+        static FAKE_BAR: StaticPackage = StaticPackage {
+            crate_name: "bar",
+            root: &FAKE_BAR_MODULE,
+            dependencies: &[],
+        };
+
+        let pkg = Package {
+            crate_name: "foo".to_owned(),
+            root: PackageModule {
+                name: "foo".to_owned(),
+                source: String::new(),
+                submodules: vec![PackageModule {
+                    name: "bar".to_owned(),
+                    source: String::new(),
+                    submodules: vec![],
+                }],
+            },
+            dependencies: vec![&FAKE_BAR],
+        };
+
+        let code = pkg.codegen();
+        let compact: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            compact.contains("&::r#bar::r#bar::PACKAGE"),
+            "dependency paths must be crate-absolute so local modules cannot shadow them:\n{code}"
+        );
     }
 }

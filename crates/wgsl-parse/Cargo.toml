@@ -32,7 +32,7 @@ derive_more = {
     "unwrap",
   ]
 }
-itertools = "0.15.0"
+itertools = "0.16.0"
 lalrpop-util = { version = "0.23.1", default-features = false }
 lexical-parse-float = {
   version = "1.0.6",

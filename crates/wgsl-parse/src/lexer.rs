@@ -5,7 +5,12 @@ use itertools::Itertools;
 use lexical_parse_float::{FromLexicalWithOptions as _, NumberFormatBuilder};
 use lexical_parse_integer::FromLexicalWithOptions as _;
 use logos::{Logos, SpannedIter};
-use std::{fmt::Display, num::NonZeroU8, sync::LazyLock};
+use std::{
+    collections::HashMap,
+    fmt::Display,
+    num::NonZeroU8,
+    sync::{Arc, LazyLock},
+};
 use wgsl_types::idents::RESERVED_WORDS;
 
 type Span = std::ops::Range<usize>;
@@ -751,7 +756,11 @@ pub struct Lexer<'s> {
     next_token: NextToken,
     recognizing_template: bool,
     opened_templates: u32,
+    template_lists: Arc<TemplateLists>,
 }
+
+/// Whether a template list starts at a `<` token, by the length of the source from that token on.
+type TemplateLists = HashMap<usize, bool>;
 
 impl<'s> Lexer<'s> {
     pub fn new(source: &'s str) -> Self {
@@ -765,7 +774,20 @@ impl<'s> Lexer<'s> {
             next_token,
             recognizing_template: false,
             opened_templates: 0,
+            template_lists: Default::default(),
         }
+    }
+
+    /// Returns `true` if a template list starts at `offset`, where there is a `<` token.
+    ///
+    /// The answers for the candidates that can be nested in this one are kept, so that each is
+    /// checked only once.
+    fn is_template_list(&mut self, offset: usize) -> bool {
+        let source = &self.source[offset..];
+        if !self.template_lists.contains_key(&source.len()) {
+            self.template_lists = Arc::new(find_template_lists(source));
+        }
+        self.template_lists[&source.len()]
     }
 
     fn take_two_tokens(&mut self) -> (NextToken, NextToken) {
@@ -798,14 +820,12 @@ impl<'s> Lexer<'s> {
         if let Some((Ok(next_tok), next_span)) = &mut next
             && (matches!(cur_tok, Token::Ident(_)) || cur_tok.is_keyword())
             && *next_tok == Token::SymLessThan
+            && self.is_template_list(next_span.start)
         {
-            let source = &self.source[next_span.start..];
-            if recognize_template_list(source) {
-                *next_tok = Token::TemplateArgsStart;
-                let cur_depth = self.token_stream.extras.depth;
-                self.token_stream.extras.template_depths.push(cur_depth);
-                self.opened_templates += 1;
-            }
+            *next_tok = Token::TemplateArgsStart;
+            let cur_depth = self.token_stream.extras.depth;
+            self.token_stream.extras.template_depths.push(cur_depth);
+            self.opened_templates += 1;
         }
 
         // if we finished recognition of a template
@@ -833,7 +853,42 @@ impl<'s> Lexer<'s> {
 /// [template list discovery algorigthm]: https://www.w3.org/TR/WGSL/#template-list-discovery
 /// [*template_list*]: https://www.w3.org/TR/WGSL/#syntax-template_list
 pub fn recognize_template_list(source: &str) -> bool {
+    recognize_with(source, Default::default())
+}
+
+/// Checks the `<` token at the start of the source, and each one that can be nested in it.
+///
+/// Checking a candidate needs the answers for those nested in it, so the last one goes first.
+fn find_template_lists(source: &str) -> TemplateLists {
+    let mut candidates = vec![0];
+    let mut after_name = false;
+    for (tok, span) in Token::lexer_with_extras(source, LexerState::default()).spanned() {
+        match tok {
+            Ok(tok) if tok.is_trivia() => {}
+            // these cannot be part of a template list
+            Ok(Token::SymSemicolon | Token::SymBraceLeft | Token::SymBraceRight) => break,
+            Ok(Token::SymLessThan) => {
+                if after_name {
+                    candidates.push(span.start);
+                }
+                after_name = false;
+            }
+            tok => after_name = tok.is_ok_and(|t| matches!(t, Token::Ident(_)) || t.is_keyword()),
+        }
+    }
+
+    let mut lists = Arc::new(TemplateLists::new());
+    for start in candidates.into_iter().rev() {
+        let source = &source[start..];
+        let found = recognize_with(source, lists.clone());
+        Arc::make_mut(&mut lists).insert(source.len(), found);
+    }
+    Arc::unwrap_or_clone(lists)
+}
+
+fn recognize_with(source: &str, template_lists: Arc<TemplateLists>) -> bool {
     let mut lexer = Lexer::new(source);
+    lexer.template_lists = template_lists;
     match lexer.next_token {
         Some((Ok(ref mut t), _)) if *t == Token::SymLessThan => *t = Token::TemplateArgsStart,
         _ => return false,
@@ -862,6 +917,16 @@ fn test_recognize_template() {
     assert!(!recognize_template_list(""));
     assert!(!recognize_template_list("<>"));
     assert!(!recognize_template_list("<b || c>d"));
+}
+
+#[test]
+fn test_many_template_candidates() {
+    // the time to parse these used to double with each `<`
+    let n = 500;
+    let comparisons = format!("const a = {}1;", "b < ".repeat(n));
+    assert!(crate::parse_str(&comparisons).is_ok());
+    let templates = format!("const a = {}u32{};", "a<".repeat(n), ">".repeat(n));
+    assert!(crate::parse_str(&templates).is_ok());
 }
 
 pub trait TokenIterator: IntoIterator<Item = Spanned<Token, usize, ParseError>> {}

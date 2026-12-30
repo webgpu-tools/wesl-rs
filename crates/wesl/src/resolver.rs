@@ -9,7 +9,7 @@ use wgsl_types::inst::LiteralInstance;
 
 use std::{
     borrow::Cow,
-    collections::{BTreeMap, HashMap},
+    collections::BTreeMap,
     fs,
     path::{self, Path, PathBuf},
 };
@@ -484,7 +484,7 @@ impl Resolver for PackageResolver {
 /// The most flexible instance type is `AbstractFloat`, since it can be implicitly converted to all scalar types.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Constants {
-    constants: HashMap<String, LiteralInstance>,
+    constants: BTreeMap<String, LiteralInstance>,
 }
 
 impl Constants {
@@ -504,7 +504,7 @@ impl Constants {
 impl FromIterator<(String, LiteralInstance)> for Constants {
     fn from_iter<T: IntoIterator<Item = (String, LiteralInstance)>>(iter: T) -> Self {
         Self {
-            constants: HashMap::from_iter(iter),
+            constants: BTreeMap::from_iter(iter),
         }
     }
 }
@@ -842,6 +842,17 @@ mod test {
             .resolve_source(&"constants::PI".parse().unwrap())
             .unwrap();
         assert_eq!(src_comp, generated);
+    }
+
+    #[test]
+    fn constants_are_sorted() {
+        let mut resolver = StandardResolver::new(".");
+        for name in ["H", "C", "F", "A", "G", "B", "E", "D"] {
+            resolver.add_constant(name, 1u32);
+        }
+
+        let names = resolver.constants.iter().map(|(name, _)| name.as_str());
+        assert_eq!(names.format("").to_string(), "ABCDEFGH");
     }
 
     #[test]

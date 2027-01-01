@@ -1,0 +1,1 @@
+// Top-level submodule also named `bar`, shadowing the dependency crate name in generated Rust.

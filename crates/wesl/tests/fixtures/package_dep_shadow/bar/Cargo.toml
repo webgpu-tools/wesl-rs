@@ -1,0 +1,13 @@
+[package]
+name = "bar"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+wesl-core = { path = "../../../../../wesl-core" }
+
+[build-dependencies]
+wesl = { path = "../../../../../wesl", features = ["package"] }
+
+[workspace]

@@ -447,6 +447,11 @@ pub fn condcomp(module: &mut TranslationUnit, features: &Features) -> Result<(),
 
         // remove the nodes for which the attr evaluate to false.
         while let Some(node) = decls.get_mut(i) {
+            if let GlobalDeclaration::Compound(_) = &**node
+                && !has_condcomp_attr(node)
+            {
+                return Err(CondCompError::GlobalCompoundRequiresCondComp.into());
+            }
             eval_if_attr(node, &mut prev, features)?;
             if let GlobalDeclaration::Compound(stmt) = &**node
                 && prev.has_condcomp

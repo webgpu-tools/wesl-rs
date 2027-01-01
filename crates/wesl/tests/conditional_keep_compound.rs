@@ -26,6 +26,14 @@ fn keep_preserves_conditional_global_compound() {
 }
 
 #[test]
+fn global_compound_without_condcomp_is_error() {
+    let mut module: TranslationUnit = "{ const a = 1; }".parse().unwrap();
+    let features = Features::default();
+    let err = condcomp(&mut module, &features).unwrap_err();
+    assert!(err.to_string().contains("module-scope compound"));
+}
+
+#[test]
 fn resolved_conditional_compounds_are_still_flattened() {
     assert_eq!(
         translate(

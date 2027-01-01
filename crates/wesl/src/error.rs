@@ -24,6 +24,8 @@ pub enum CondCompError {
     NoPrecedingIf,
     #[error("cannot have multiple @if/@elif/@else attributes on the same node")]
     DuplicateIf,
+    #[error("module-scope compound declarations must have a translate-time (@if) attribute")]
+    GlobalCompoundRequiresCondComp,
 }
 
 /// Error produced by module resolution.
@@ -505,7 +507,8 @@ impl Diagnostic<Error> {
                 CondCompError::InvalidFeatureFlag(_)
                 | CondCompError::UnexpectedFeatureFlag(_)
                 | CondCompError::NoPrecedingIf
-                | CondCompError::DuplicateIf => {}
+                | CondCompError::DuplicateIf
+                | CondCompError::GlobalCompoundRequiresCondComp => {}
             },
             Error::TomlError(_) => {}
             // #[cfg(feature = "generics")]

@@ -119,11 +119,10 @@
 	},
 	{
 		"name": "module-compound-shadow",
-		"desc": "",
+		"desc": "module-scope compound declaration without @if is invalid",
 		"kind": "modules",
 		"code": "{ const foo: u32 = 0; } const foo: u32 = 1;",
-		"expect": "pass",
-		"result": "const foo: u32 = 1;"
+		"expect": "fail"
 	},
 	{
 		"name": "function-compound-if-true",

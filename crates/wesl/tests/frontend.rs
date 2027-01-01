@@ -131,7 +131,7 @@ async fn compile_wesl_async() {
         .inspect_err(|e| eprintln!("{e}"))
         .unwrap();
     result.syntax.sort_declarations(); // normalize for comparison
-    let expected = expect_file![format!("./snapshots/frontend__compile_wesl_async.snap")];
+    let expected = expect_file!["./snapshots/frontend__compile_wesl_async.snap".to_string()];
     expected.assert_eq(&result.syntax.to_string());
 }
 

@@ -321,10 +321,10 @@ impl Type {
     pub fn op_bitor(&self, rhs: &Type) -> Result<Type, E> {
         let err = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_integer() => Ok(self.clone()),
+            ty if ty.is_integer() => Ok(ty.clone()),
             ty if ty.is_bool() => Ok(ty.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
+            ty @ Type::Vec(_, inner) if inner.is_integer() => Ok(ty.clone()),
+            ty @ Type::Vec(_, inner) if inner.is_bool() => Ok(ty.clone()),
             _ => Err(err()),
         }
     }
@@ -337,10 +337,10 @@ impl Type {
     pub fn op_bitand(&self, rhs: &Type) -> Result<Type, E> {
         let err = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_integer() => Ok(self.clone()),
+            ty if ty.is_integer() => Ok(ty.clone()),
             ty if ty.is_bool() => Ok(ty.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
+            ty @ Type::Vec(_, inner) if inner.is_integer() => Ok(ty.clone()),
+            ty @ Type::Vec(_, inner) if inner.is_bool() => Ok(ty.clone()),
             _ => Err(err()),
         }
     }
@@ -350,8 +350,8 @@ impl Type {
     pub fn op_bitxor(&self, rhs: &Type) -> Result<Type, E> {
         let err = || E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty());
         match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
+            ty if ty.is_integer() => Ok(ty.clone()),
+            ty @ Type::Vec(_, inner) if inner.is_integer() => Ok(ty.clone()),
             _ => Err(err()),
         }
     }
@@ -439,5 +439,40 @@ mod tests {
             assert!(type_binary_op(op, &bool_, &Type::I32).is_err());
         }
         assert!(type_binary_op(BinaryOperator::BitwiseXor, &bool_, &bool_).is_err());
+    }
+
+    #[test]
+    fn bitwise_ops_return_converted_type() {
+        let vec = |ty: &Type| Type::Vec(3, Box::new(ty.clone()));
+        let ref_to = |ty: &Type| {
+            Type::Ref(
+                AddressSpace::Function,
+                Box::new(ty.clone()),
+                AccessMode::ReadWrite,
+            )
+        };
+        for op in [
+            BinaryOperator::BitwiseAnd,
+            BinaryOperator::BitwiseOr,
+            BinaryOperator::BitwiseXor,
+        ] {
+            for ty in [Type::I32, Type::U32] {
+                // an abstract operand on either side converts to the concrete type
+                for (abstract_, ty) in [
+                    (Type::AbstractInt, ty.clone()),
+                    (vec(&Type::AbstractInt), vec(&ty)),
+                ] {
+                    assert_eq!(type_binary_op(op, &abstract_, &ty).unwrap(), ty);
+                    assert_eq!(type_binary_op(op, &ty, &abstract_).unwrap(), ty);
+                    assert_eq!(type_binary_op(op, &ref_to(&ty), &ty).unwrap(), ty);
+                    assert_eq!(type_binary_op(op, &ty, &ref_to(&ty)).unwrap(), ty);
+                }
+            }
+            assert_eq!(
+                type_binary_op(op, &Type::AbstractInt, &Type::AbstractInt).unwrap(),
+                Type::AbstractInt
+            );
+            assert!(type_binary_op(op, &Type::I32, &Type::U32).is_err());
+        }
     }
 }

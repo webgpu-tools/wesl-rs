@@ -65,19 +65,17 @@
 	},
 	{
 		"name": "module-compound-noop",
-		"desc": "",
+		"desc": "module-scope compound declarations without @if are invalid",
 		"kind": "modules",
 		"code": "{ fn foo() {} }",
-		"expect": "pass",
-		"result": ""
+		"expect": "fail"
 	},
 	{
 		"name": "module-compound-nested-noop",
-		"desc": "",
+		"desc": "nested module-scope compound without its own @if is invalid",
 		"kind": "modules",
 		"code": "@if (true) { fn foo() {} { @if(true) fn bar() {} } }",
-		"expect": "pass",
-		"result": "fn foo() {}"
+		"expect": "fail"
 	},
 	{
 		"name": "module-compound-nested-if",
@@ -121,11 +119,10 @@
 	},
 	{
 		"name": "module-compound-shadow",
-		"desc": "",
+		"desc": "module-scope compound declaration without @if is invalid",
 		"kind": "modules",
 		"code": "{ const foo: u32 = 0; } const foo: u32 = 1;",
-		"expect": "pass",
-		"result": "const foo: u32 = 1;"
+		"expect": "fail"
 	},
 	{
 		"name": "function-compound-if-true",

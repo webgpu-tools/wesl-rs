@@ -46,11 +46,10 @@
 	},
 	{
 		"name": "strip-compound-decl",
-		"desc": "",
+		"desc": "module-scope compound declaration without @if is invalid",
 		"kind": "modules",
 		"code": "{ fn foo() {} } fn main() { }",
-		"expect": "pass",
-		"result": "fn main() { }"
+		"expect": "fail"
 	},
 	{
 		"name": "keep-used-compound-decl",
